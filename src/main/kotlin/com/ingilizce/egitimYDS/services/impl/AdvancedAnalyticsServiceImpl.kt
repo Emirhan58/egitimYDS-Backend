@@ -13,6 +13,7 @@ import com.ingilizce.egitimYDS.mappers.WordMapper
 import com.ingilizce.egitimYDS.repositories.PracticeLogRepository
 import com.ingilizce.egitimYDS.repositories.UserWordStatRepository
 import com.ingilizce.egitimYDS.services.AdvancedAnalyticsService
+import jakarta.persistence.EntityNotFoundException
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -24,6 +25,7 @@ import java.time.LocalDateTime
 class AdvancedAnalyticsServiceImpl(
     private val logRepo: PracticeLogRepository,
     private val statRepo: UserWordStatRepository,
+    private val userRepo: UserWordStatRepository,
     @param:Value("\${app.analytics.leechMinWrong:5}") private val defaultLeechMinWrong: Int,
     @param:Value("\${app.analytics.masterEf:2.6}")  private val defaultMasterEf: Double,
     @param:Value("\${app.analytics.masterReps:5}")  private val defaultMasterReps: Int,
@@ -42,6 +44,7 @@ class AdvancedAnalyticsServiceImpl(
         masterReps: Int?,
         masterMinInterval: Int?
     ): AdvancedAnalyticsDto {
+        userRepo.findById(userId).orElseThrow { EntityNotFoundException("User Not Found") }
 
         val (fromDt, toDt) = resolveRange(days, from, to) // [from 00:00, to 00:00)
         val posLower = pos?.trim()?.lowercase()
@@ -131,6 +134,7 @@ class AdvancedAnalyticsServiceImpl(
     // ---------- Leeches (pos filtresi destekli) ----------
     @Transactional(readOnly = true)
     override fun leeches(userId: Long, minWrong: Int, posLower: String?): List<LeechDto> {
+        userRepo.findById(userId).orElseThrow { EntityNotFoundException("User Not Found") }
         val stats = statRepo.findAllByUserId(userId)
             .filter { posLower == null || it.word.partOfSpeech?.lowercase() == posLower }
         return stats
