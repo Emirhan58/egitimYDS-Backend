@@ -16,4 +16,54 @@ interface PracticeLogRepository : JpaRepository<PracticeLog, Long>  {
     @EntityGraph(attributePaths = ["word"])
     @Query("SELECT l FROM PracticeLog l WHERE l.userId = :userId")
     fun findByUserIdWithWord(@Param("userId") userId: Long): List<PracticeLog>
+
+    @Query(
+        value = """
+            SELECT (l.created_at::date) AS d, COUNT(*) AS cnt
+            FROM practice_logs l
+            WHERE l.user_id = :userId
+              AND l.created_at >= :from
+            GROUP BY l.created_at::date
+            ORDER BY d
+        """,
+        nativeQuery = true
+    )
+    fun countPerDayNative(
+        @Param("userId") userId: Long,
+        @Param("from") from: LocalDateTime
+    ): List<Array<Any>>  // [Date, BigInteger]
+
+    // Heatmap (dow & hour): native
+    @Query(
+        value = """
+            SELECT EXTRACT(DOW  FROM l.created_at) AS dow,
+                   EXTRACT(HOUR FROM l.created_at) AS h,
+                   COUNT(*) AS cnt
+            FROM practice_logs l
+            WHERE l.user_id = :userId
+              AND l.created_at >= :from
+            GROUP BY EXTRACT(DOW  FROM l.created_at),
+                     EXTRACT(HOUR FROM l.created_at)
+            ORDER BY 1, 2
+        """,
+        nativeQuery = true
+    )
+    fun heatmapNative(
+        @Param("userId") userId: Long,
+        @Param("from") from: LocalDateTime
+    ): List<Array<Any>> // [Double, Double, BigInteger]
+
+    // Response times: JPQL
+    @Query("""
+      SELECT l.responseMs 
+      FROM PracticeLog l
+      WHERE l.userId = :userId 
+        AND l.responseMs IS NOT NULL
+        AND l.createdAt >= :from
+      ORDER BY l.responseMs
+    """)
+    fun responseTimes(
+        @Param("userId") userId: Long,
+        @Param("from") from: LocalDateTime
+    ): List<Int>
 }
