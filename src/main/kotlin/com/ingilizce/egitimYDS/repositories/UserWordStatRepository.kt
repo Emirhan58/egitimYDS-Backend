@@ -9,4 +9,5 @@ import java.time.LocalDateTime
 interface UserWordStatRepository : JpaRepository<UserWordStat, Long> {
     fun findByUserIdAndWordId(userId: Long, wordId: Long): UserWordStat?
     fun findAllByUserIdAndNextReviewAtBefore(userId: Long, time: LocalDateTime, pageable: Pageable): Page<UserWordStat>
+    fun findAllByUserId(userId: Long): List<UserWordStat>
 }
