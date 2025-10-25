@@ -1,0 +1,17 @@
+package com.ingilizce.egitimYDS.services
+
+
+import com.ingilizce.egitimYDS.domain.dtos.word.WordCreateRequest
+import com.ingilizce.egitimYDS.domain.dtos.word.WordUpdateRequest
+import com.ingilizce.egitimYDS.domain.entities.Word
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
+
+interface WordService {
+    fun create(request: WordCreateRequest): Word
+    fun getById(id: Long): Word
+    fun getByText(textEn: String): Word?
+    fun search(search: String, partOfSpeech: String?, pageable: Pageable): Page<Word>
+    fun update(id: Long, request: WordUpdateRequest): Word
+    fun delete(id: Long)
+}
