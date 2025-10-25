@@ -1,0 +1,2 @@
+ALTER TABLE practice_logs
+    ADD COLUMN updated_at TIMESTAMP WITHOUT TIME ZONE;
