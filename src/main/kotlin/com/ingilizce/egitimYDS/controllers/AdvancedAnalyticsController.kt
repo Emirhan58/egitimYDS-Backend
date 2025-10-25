@@ -4,6 +4,7 @@ import com.ingilizce.egitimYDS.domain.dtos.dashboard.AdvancedAnalyticsDto
 import com.ingilizce.egitimYDS.domain.dtos.dashboard.LeechDto
 import com.ingilizce.egitimYDS.services.AdvancedAnalyticsService
 import io.swagger.v3.oas.annotations.tags.Tag
+import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.GetMapping
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestAttribute
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import java.time.LocalDate
 
 @RestController
 @PreAuthorize("isAuthenticated()")
@@ -21,18 +23,29 @@ class AdvancedAnalyticsController(
 ) {
     @GetMapping
     fun dashboard(
-        @RequestAttribute("userId") userId: Long = 0
+        @RequestAttribute("userId") userId: Long = 0,
+        @RequestParam(required = false) days: Int?,
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+        @RequestParam(required = false, defaultValue = "2025-10-01") from: LocalDate?,
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+        @RequestParam(required = false, defaultValue = "2025-10-10") to: LocalDate?,
+        @RequestParam(required = false) pos: String?,
+        @RequestParam(required = false) leechMinWrong: Int?,
+        @RequestParam(required = false) masterEf: Double?,
+        @RequestParam(required = false) masterReps: Int?,
+        @RequestParam(required = false) masterMinInterval: Int?
     ): ResponseEntity<AdvancedAnalyticsDto> {
-        val advancedAnalytics: AdvancedAnalyticsDto = service.build(userId)
-        return ResponseEntity.ok(advancedAnalytics)
+        val dto: AdvancedAnalyticsDto = service.build(userId, days, from, to, pos, leechMinWrong, masterEf, masterReps, masterMinInterval)
+        return ResponseEntity.ok(dto)
     }
 
     @GetMapping("/leeches")
     fun leeches(
         @RequestAttribute("userId") userId: Long = 0,
-        @RequestParam(defaultValue = "5") minWrong: Int
+        @RequestParam(required = false) minWrong: Int?,
+        @RequestParam(required = false) pos: String?
     ): ResponseEntity<List<LeechDto>> {
-        val leeches: List<LeechDto> = service.leeches(userId, minWrong)
-        return ResponseEntity.ok(leeches)
+        val list: List<LeechDto> = service.leeches(userId, minWrong ?: 5, pos?.trim()?.lowercase())
+        return ResponseEntity.ok(list)
     }
 }

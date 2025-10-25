@@ -13,45 +13,53 @@ import com.ingilizce.egitimYDS.mappers.WordMapper
 import com.ingilizce.egitimYDS.repositories.PracticeLogRepository
 import com.ingilizce.egitimYDS.repositories.UserWordStatRepository
 import com.ingilizce.egitimYDS.services.AdvancedAnalyticsService
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
-import kotlin.math.ceil
 
 @Service
 class AdvancedAnalyticsServiceImpl(
     private val logRepo: PracticeLogRepository,
-    private val statRepo: UserWordStatRepository
+    private val statRepo: UserWordStatRepository,
+    @param:Value("\${app.analytics.leechMinWrong:5}") private val defaultLeechMinWrong: Int,
+    @param:Value("\${app.analytics.masterEf:2.6}")  private val defaultMasterEf: Double,
+    @param:Value("\${app.analytics.masterReps:5}")  private val defaultMasterReps: Int,
+    @param:Value("\${app.analytics.masterMinInterval:10}") private val defaultMasterMinInterval: Int
 ): AdvancedAnalyticsService {
-    companion object {
-        private const val DEFAULT_LEECH_WRONG = 5   // leech eşiği
-        private const val DEFAULT_MASTER_EF = 2.6
-        private const val DEFAULT_MASTER_REPS = 5
-        private const val DEFAULT_MASTER_INTERVAL = 10
-    }
 
     @Transactional(readOnly = true)
-    override fun build(userId: Long): AdvancedAnalyticsDto {
-        val now = LocalDate.now()
-        val from30 = now.minusDays(29).atStartOfDay()
-        val from14 = now.minusDays(13).atStartOfDay()
-        val from7  = now.minusDays(6).atStartOfDay()
+    override fun build(
+        userId: Long,
+        days: Int?,            // ex: 30 (default 30)
+        from: LocalDate?,      // optional
+        to: LocalDate?,        // optional
+        pos: String?,          // ex: "verb"
+        leechMinWrong: Int?,   // override eşikleri
+        masterEf: Double?,
+        masterReps: Int?,
+        masterMinInterval: Int?
+    ): AdvancedAnalyticsDto {
 
-        val retention7  = retention(userId, 7,  from7.toLocalDate())
-        val retention14 = retention(userId, 14, from14.toLocalDate())
-        val retention30 = retention(userId, 30, from30.toLocalDate())
+        val (fromDt, toDt) = resolveRange(days, from, to) // [from 00:00, to 00:00)
+        val posLower = pos?.trim()?.lowercase()
 
-        val streak = streak(userId)
+        val retention7  = retention(userId, 7,  fromDt.toLocalDate(), toDt)
+        val retention14 = retention(userId, 14, fromDt.toLocalDate().coerceAtLeast(LocalDate.now().minusDays(13)), toDt)
+        val retention30 = retention(userId, 30, fromDt.toLocalDate().coerceAtLeast(LocalDate.now().minusDays(29)), toDt)
 
-        val leeches = leeches(userId, DEFAULT_LEECH_WRONG)
+        val streak = streak(userId) // 90 günlük sabit bakıyoruz; istersen parametreleştiririz
 
-        val masteredStats = statRepo.mastered(
+        val leeches = leeches(userId, leechMinWrong ?: defaultLeechMinWrong, posLower)
+
+        val mastered = statRepo.mastered(
             userId,
-            DEFAULT_MASTER_EF,
-            DEFAULT_MASTER_REPS,
-            DEFAULT_MASTER_INTERVAL
+            masterEf ?: defaultMasterEf,
+            masterReps ?: defaultMasterReps,
+            masterMinInterval ?: defaultMasterMinInterval,
+            posLower
         ).map {
             MasteredDto(
                 word = WordMapper.toDto(it.word),
@@ -61,64 +69,70 @@ class AdvancedAnalyticsServiceImpl(
             )
         }
 
-        val heat = heatmap(userId, from30)
+        val heat = heatmap(userId, fromDt, toDt)
 
-        val rt = responseTimeStats(userId, from30)
+        val rt = responseTimeStats(userId, fromDt, toDt)
 
         val due = dueBuckets(userId)
 
         return AdvancedAnalyticsDto(
             retention7, retention14, retention30,
-            streak, leeches, masteredStats, heat, rt, due
+            streak, leeches, mastered, heat, rt, due
         )
     }
 
+    private fun resolveRange(days: Int?, from: LocalDate?, to: LocalDate?): Pair<LocalDateTime, LocalDateTime> {
+        return when {
+            from != null && to != null -> from.atStartOfDay() to to.plusDays(1).atStartOfDay()
+            days != null -> {
+                val end = LocalDate.now().plusDays(1).atStartOfDay()
+                val start = end.minusDays(days.toLong())
+                start to end
+            }
+            else -> { // default 30 gün
+                val end = LocalDate.now().plusDays(1).atStartOfDay()
+                val start = end.minusDays(30)
+                start to end
+            }
+        }
+    }
+
     // ---------- Retention ----------
-    private fun retention(userId: Long, window: Int, startDate: LocalDate): RetentionDto {
-        val rows = logRepo.countPerDayNative(userId, startDate.atStartOfDay())
+    private fun retention(userId: Long, window: Int, windowStart: LocalDate, to: LocalDateTime): RetentionDto {
+        val from = windowStart.atStartOfDay()
+        val rows = logRepo.countPerDayNative(userId, from, to)
         val daysActive = rows.size
         return RetentionDto(
             windowDays = window,
             activeDays = daysActive,
-            totalDays = window,
+            totalDays  = window,
             retentionRate = if (window > 0) daysActive.toDouble() / window else 0.0
         )
     }
 
-    // ---------- Streak ----------
+    // ---------- Streak (son 90 gün) ----------
     private fun streak(userId: Long): StreakDto {
-        // son 90 güne bakıp ardışık günleri hesaplayalım
         val lookback = LocalDate.now().minusDays(89)
-        val rows = logRepo.countPerDayNative(userId, lookback.atStartOfDay())
+        val rows = logRepo.countPerDayNative(userId, lookback.atStartOfDay(), LocalDate.now().plusDays(1).atStartOfDay())
         val days = rows.map { (it[0] as java.sql.Date).toLocalDate() }.toSet()
 
-        // current streak
         var cur = 0
         var d = LocalDate.now()
-        while (days.contains(d)) {
-            cur++; d = d.minusDays(1)
-        }
+        while (days.contains(d)) { cur++; d = d.minusDays(1) }
 
-        // longest streak
-        var longest = 0
-        var tmp = 0
-        var ptr = lookback
-        while (!ptr.isAfter(LocalDate.now())) {
-            if (days.contains(ptr)) {
-                tmp++
-                if (tmp > longest) longest = tmp
-            } else {
-                tmp = 0
-            }
-            ptr = ptr.plusDays(1)
+        var longest = 0; var tmp = 0; var p = lookback
+        while (!p.isAfter(LocalDate.now())) {
+            if (days.contains(p)) { tmp++; if (tmp > longest) longest = tmp } else { tmp = 0 }
+            p = p.plusDays(1)
         }
         return StreakDto(cur, longest)
     }
 
-    // ---------- Leeches ----------
+    // ---------- Leeches (pos filtresi destekli) ----------
     @Transactional(readOnly = true)
-    override fun leeches(userId: Long, minWrong: Int): List<LeechDto> {
+    override fun leeches(userId: Long, minWrong: Int, posLower: String?): List<LeechDto> {
         val stats = statRepo.findAllByUserId(userId)
+            .filter { posLower == null || it.word.partOfSpeech?.lowercase() == posLower }
         return stats
             .filter { it.wrongCount >= minWrong }
             .sortedWith(compareByDescending<UserWordStat> { it.wrongCount }.thenBy { it.easiness })
@@ -134,24 +148,25 @@ class AdvancedAnalyticsServiceImpl(
     }
 
     // ---------- Heatmap ----------
-    private fun heatmap(userId: Long, from: LocalDateTime): List<HeatCellDto> {
-        return logRepo.heatmapNative(userId, from).map { arr ->
-            val dow0to6 = (arr[0] as Number).toInt()       // 0=Sun..6=Sat
-            val hour    = (arr[1] as Number).toInt()
-            val cnt     = (arr[2] as Number).toLong()
-            val dow = if (dow0to6 == 0) 7 else dow0to6     // UI için 1..7 (Mon..Sun)
-            HeatCellDto(dow = dow, hour = hour, count = cnt)
+    private fun heatmap(userId: Long, from: LocalDateTime, to: LocalDateTime): List<HeatCellDto> {
+        return logRepo.heatmapNative(userId, from, to).map {
+            val dow0to6 = (it[0] as Number).toInt()
+            val hour    = (it[1] as Number).toInt()
+            val cnt     = (it[2] as Number).toLong()
+            val dow = if (dow0to6 == 0) 7 else dow0to6
+            HeatCellDto(dow, hour, cnt)
         }
     }
 
     // ---------- Response times ----------
-    private fun responseTimeStats(userId: Long, from: LocalDateTime): ResponseTimeStatsDto {
-        val times = logRepo.responseTimes(userId, from)
+    private fun responseTimeStats(userId: Long, from: LocalDateTime, to: LocalDateTime): ResponseTimeStatsDto {
+        val times = logRepo.responseTimes(userId, from, to)
         if (times.isEmpty()) return ResponseTimeStatsDto(0, null, null, null)
         val cnt = times.size.toLong()
         val avg = times.average()
         fun percentile(p: Double): Int {
-            val idx = ceil(p * times.size).toInt() - 1
+            if (times.isEmpty()) return 0
+            val idx = kotlin.math.ceil(p * times.size).toInt() - 1
             return times[idx.coerceIn(0, times.lastIndex)]
         }
         return ResponseTimeStatsDto(

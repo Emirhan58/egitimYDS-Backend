@@ -21,15 +21,16 @@ interface UserWordStatRepository : JpaRepository<UserWordStat, Long> {
         AND s.easiness >= :ef
         AND s.repetitions >= :reps
         AND s.intervalDays >= :minInterval
+        AND (:posLower IS NULL OR LOWER(s.word.partOfSpeech) = :posLower)
     """)
     fun mastered(
         @Param("userId") userId: Long,
         @Param("ef") ef: Double,
         @Param("reps") reps: Int,
-        @Param("minInterval") minInterval: Int
+        @Param("minInterval") minInterval: Int,
+        @Param("posLower") posLower: String?
     ): List<UserWordStat>
 
-    // Due buckets
     @Query("""
       SELECT s FROM UserWordStat s
       WHERE s.userId = :userId
