@@ -2,6 +2,7 @@ package com.ingilizce.egitimYDS.controllers
 
 import com.ingilizce.egitimYDS.domain.dtos.dashboard.AdvancedAnalyticsDto
 import com.ingilizce.egitimYDS.domain.dtos.dashboard.LeechDto
+import com.ingilizce.egitimYDS.domain.enums.PartOfSpeech
 import com.ingilizce.egitimYDS.services.AdvancedAnalyticsService
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.format.annotation.DateTimeFormat
@@ -29,13 +30,13 @@ class AdvancedAnalyticsController(
         @RequestParam(required = false, defaultValue = "2025-10-01") from: LocalDate?,
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
         @RequestParam(required = false, defaultValue = "2025-10-10") to: LocalDate?,
-        @RequestParam(required = false) pos: String?,
+        @RequestParam(required = false) pos: PartOfSpeech?,
         @RequestParam(required = false) leechMinWrong: Int?,
         @RequestParam(required = false) masterEf: Double?,
         @RequestParam(required = false) masterReps: Int?,
         @RequestParam(required = false) masterMinInterval: Int?
     ): ResponseEntity<AdvancedAnalyticsDto> {
-        val dto: AdvancedAnalyticsDto = service.build(userId, days, from, to, pos, leechMinWrong, masterEf, masterReps, masterMinInterval)
+        val dto: AdvancedAnalyticsDto = service.build(userId, days, from, to, pos?.name, leechMinWrong, masterEf, masterReps, masterMinInterval)
         return ResponseEntity.ok(dto)
     }
 
@@ -43,9 +44,9 @@ class AdvancedAnalyticsController(
     fun leeches(
         @RequestAttribute("userId") userId: Long = 0,
         @RequestParam(required = false) minWrong: Int?,
-        @RequestParam(required = false) pos: String?
+        @RequestParam(required = false) pos: PartOfSpeech?
     ): ResponseEntity<List<LeechDto>> {
-        val list: List<LeechDto> = service.leeches(userId, minWrong ?: 5, pos?.trim()?.lowercase())
+        val list: List<LeechDto> = service.leeches(userId, minWrong ?: 5, pos?.name.toString().lowercase())
         return ResponseEntity.ok(list)
     }
 }

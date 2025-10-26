@@ -2,6 +2,7 @@ package com.ingilizce.egitimYDS.controllers
 
 import com.ingilizce.egitimYDS.domain.dtos.exam.ExamAppearanceDto
 import com.ingilizce.egitimYDS.domain.entities.ExamAppearance
+import com.ingilizce.egitimYDS.domain.enums.PartOfSpeech
 import com.ingilizce.egitimYDS.mappers.ExamAppearanceMapper
 import com.ingilizce.egitimYDS.services.ExamAppearanceService
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -32,11 +33,11 @@ class ExamAppearanceController(
         @RequestParam(required = false) wordId: Long?,
         @RequestParam(required = false) year: Int?,
         @RequestParam(required = false) examName: String?,
-        @RequestParam(required = false) partOfSpeech: String?,
+        @RequestParam(required = false) partOfSpeech: PartOfSpeech?,
         @PageableDefault(size = 10, sort = ["examYear","examName"], direction = Sort.Direction.DESC)
         @ParameterObject pageable: Pageable
     ): ResponseEntity<Page<ExamAppearanceDto>> {
-        val page: Page<ExamAppearance> = service.search(search, wordId, year, examName, partOfSpeech, pageable)
+        val page: Page<ExamAppearance> = service.search(search, wordId, year, examName, partOfSpeech?.name, pageable)
         val pageDto: Page<ExamAppearanceDto> = page.map(ExamAppearanceMapper::toDto)
         return ResponseEntity.ok(pageDto)
     }

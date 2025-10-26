@@ -2,6 +2,7 @@ package com.ingilizce.egitimYDS.controllers.admin
 
 import com.ingilizce.egitimYDS.domain.dtos.dashboard.AdvancedAnalyticsDto
 import com.ingilizce.egitimYDS.domain.dtos.dashboard.LeechDto
+import com.ingilizce.egitimYDS.domain.enums.PartOfSpeech
 import com.ingilizce.egitimYDS.services.AdvancedAnalyticsService
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.format.annotation.DateTimeFormat
@@ -29,7 +30,7 @@ class AdminAnalyticsController(
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
         @RequestParam(required = false)
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
-        @RequestParam(required = false) pos: String?,
+        @RequestParam(required = false) pos: PartOfSpeech?,
         @RequestParam(required = false) leechMinWrong: Int?,
         @RequestParam(required = false) masterEf: Double?,
         @RequestParam(required = false) masterReps: Int?,
@@ -41,7 +42,7 @@ class AdminAnalyticsController(
             days = days,
             from = from,
             to = to,
-            pos = pos,
+            pos = pos?.name,
             leechMinWrong = leechMinWrong,
             masterEf = masterEf,
             masterReps = masterReps,
@@ -53,13 +54,13 @@ class AdminAnalyticsController(
     fun leechesForUser(
         @PathVariable userId: Long,
         @RequestParam(required = false) minWrong: Int?,
-        @RequestParam(required = false) pos: String?
+        @RequestParam(required = false) pos: PartOfSpeech?
     ): ResponseEntity<List<LeechDto>> {
 
         val list = analyticsService.leeches(
             userId = userId,
             minWrong = (minWrong ?: 5),
-            posLower = pos?.trim()?.lowercase()
+            posLower = pos?.name.toString().lowercase()
         )
         return ResponseEntity.ok(list)
     }
