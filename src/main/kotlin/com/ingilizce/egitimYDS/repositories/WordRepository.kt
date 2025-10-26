@@ -14,7 +14,7 @@ interface WordRepository : JpaRepository<Word, Long> {
     @Query(
         """
     SELECT w FROM Word w
-    WHERE (:pos IS NULL OR LOWER(w.partOfSpeech) = LOWER(:pos))
+    WHERE (:pos IS NULL OR LOWER(w.partOfSpeech) = :pos)
       AND (:pattern IS NULL OR LOWER(w.textEn) LIKE :pattern)
     """
     )

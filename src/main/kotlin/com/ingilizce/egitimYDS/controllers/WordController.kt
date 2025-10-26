@@ -3,6 +3,7 @@ package com.ingilizce.egitimYDS.controllers
 
 import com.ingilizce.egitimYDS.domain.dtos.word.WordDto
 import com.ingilizce.egitimYDS.domain.entities.Word
+import com.ingilizce.egitimYDS.domain.enums.PartOfSpeech
 import com.ingilizce.egitimYDS.mappers.WordMapper
 import com.ingilizce.egitimYDS.services.WordService
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -32,11 +33,11 @@ class WordController(
     @GetMapping
     fun search(
         @RequestParam(defaultValue = "") search: String,
-        @RequestParam(required = false) partOfSpeech: String?,
+        @RequestParam(required = false) partOfSpeech: PartOfSpeech?,
         @PageableDefault(size = 10, sort = ["textEn"], direction = Sort.Direction.ASC)
         @ParameterObject pageable: Pageable
     ): ResponseEntity<Page<WordDto>> {
-        val page = wordService.search(search, partOfSpeech, pageable)
+        val page = wordService.search(search, partOfSpeech?.name, pageable)
         val dtoPage = page.map(WordMapper::toDto)
         return ResponseEntity.ok(dtoPage)
     }

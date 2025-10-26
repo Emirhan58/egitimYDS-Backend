@@ -23,7 +23,7 @@ class WordServiceImpl(
         }
         val entity = Word(
             textEn = request.textEn.trim(),
-            partOfSpeech = request.partOfSpeech?.trim(),
+            partOfSpeech = request.partOfSpeech?.name,
             difficulty = request.difficulty
         )
         return wordRepository.save(entity)
@@ -59,7 +59,7 @@ class WordServiceImpl(
             entity.textEn = newText.trim()
         }
 
-        request.partOfSpeech?.let { entity.partOfSpeech = it.trim() }
+        request.partOfSpeech?.let { entity.partOfSpeech = it.name }
         request.difficulty?.let { entity.difficulty = it }
 
         return wordRepository.save(entity)
