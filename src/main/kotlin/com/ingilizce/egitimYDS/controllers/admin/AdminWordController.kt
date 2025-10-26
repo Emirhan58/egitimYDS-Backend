@@ -1,5 +1,6 @@
 package com.ingilizce.egitimYDS.controllers.admin
 
+import com.ingilizce.egitimYDS.domain.dtos.word.BulkImportResultDto
 import com.ingilizce.egitimYDS.domain.dtos.word.WordCreateRequest
 import com.ingilizce.egitimYDS.domain.dtos.word.WordDto
 import com.ingilizce.egitimYDS.domain.dtos.word.WordUpdateRequest
@@ -8,6 +9,7 @@ import com.ingilizce.egitimYDS.mappers.WordMapper
 import com.ingilizce.egitimYDS.services.WordService
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -16,7 +18,10 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.multipart.MultipartFile
 
 @RestController
 @RequestMapping("/api/v1/admin/words")
@@ -53,5 +58,22 @@ class AdminWordController(
     ): ResponseEntity<Void> {
         wordService.delete(id)
         return ResponseEntity.noContent().build()
+    }
+
+    @PostMapping(
+        value = ["/import-json"],
+        consumes = [MediaType.MULTIPART_FORM_DATA_VALUE]
+    )
+    fun importJson(
+        @RequestPart("file") file: MultipartFile,
+        @RequestParam(defaultValue = "false") dryRun: Boolean
+    ): ResponseEntity<BulkImportResultDto> {
+        val result = wordService.importJson(file, dryRun)
+        // dryRun=true ise 200 OK, gerçek import ise 201 Created verebiliriz
+        return if (dryRun)
+            ResponseEntity.ok(result)
+        else ResponseEntity
+            .status(HttpStatus.CREATED)
+            .body(result)
     }
 }

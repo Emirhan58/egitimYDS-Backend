@@ -11,6 +11,12 @@ interface WordRepository : JpaRepository<Word, Long> {
 
     fun findByTextEnIgnoreCase(textEn: String): Word?
 
+    fun existsByTextEnIgnoreCase(textEn: String): Boolean
+
+    fun findByTextEnContainingIgnoreCaseOrPartOfSpeechContainingIgnoreCase(
+        textEn: String, partOfSpeech: String, pageable: Pageable
+    ): Page<Word>
+
     @Query(
         """
     SELECT w FROM Word w
