@@ -1,12 +1,18 @@
 package com.ingilizce.egitimYDS.services.impl
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.ingilizce.egitimYDS.domain.dtos.json.MeaningTrImportItem
+import com.ingilizce.egitimYDS.domain.dtos.json.WordImportItem
 import com.ingilizce.egitimYDS.domain.dtos.word.BulkImportResultDto
 import com.ingilizce.egitimYDS.domain.dtos.word.RowErrorDto
 import com.ingilizce.egitimYDS.domain.dtos.word.WordCreateRequest
 import com.ingilizce.egitimYDS.domain.dtos.word.WordUpdateRequest
+import com.ingilizce.egitimYDS.domain.entities.ExamAppearance
+import com.ingilizce.egitimYDS.domain.entities.MeaningTr
 import com.ingilizce.egitimYDS.domain.entities.Word
 import com.ingilizce.egitimYDS.mappers.WordMapper
+import com.ingilizce.egitimYDS.repositories.ExamAppearanceRepository
+import com.ingilizce.egitimYDS.repositories.MeaningRepository
 import com.ingilizce.egitimYDS.repositories.WordRepository
 import com.ingilizce.egitimYDS.services.ClamAVScanner
 import com.ingilizce.egitimYDS.services.WordService
@@ -21,7 +27,9 @@ import org.springframework.web.multipart.MultipartFile
 class WordServiceImpl(
     private val wordRepository: WordRepository,
     private val clamAVScanner: ClamAVScanner,
-    private val objectMapper: ObjectMapper
+    private val objectMapper: ObjectMapper,
+    private val meaningRepository: MeaningRepository,
+    private val examAppearanceRepository: ExamAppearanceRepository
 ) : WordService {
 
     @Transactional
@@ -143,6 +151,125 @@ class WordServiceImpl(
             skipped = list.size - saved.size,
             errors = errors,
             items = saved.map(WordMapper::toDto)
+        )
+    }
+
+
+    @Transactional
+    override fun importJsonFlexible(file: MultipartFile, dryRun: Boolean, mode: String): BulkImportResultDto {
+        if (file.isEmpty) throw IllegalArgumentException("Dosya boş")
+        clamAVScanner.scan(file.bytes)
+
+        val items: List<WordImportItem> = try {
+            objectMapper.readValue(
+                file.bytes,
+                object : com.fasterxml.jackson.core.type.TypeReference<List<WordImportItem>>() {}
+            )
+        } catch (ex: Exception) {
+            throw IllegalArgumentException("Geçersiz JSON: ${ex.message}")
+        }
+
+        val errors = mutableListOf<RowErrorDto>()
+        val createdWords = mutableListOf<Word>()
+        var insertedCount = 0
+        var skipped = 0
+
+        items.forEachIndexed { idx, item ->
+            try {
+                val text = item.textEn.trim()
+                if (text.isEmpty()) throw IllegalArgumentException("textEn boş")
+
+                val pos  = item.partOfSpeech?.trim()?.ifBlank { null }
+                val diff = (item.difficulty ?: 1).coerceIn(1, 5)
+
+                // Var mı?
+                val existing = wordRepository.findByTextEnIgnoreCase(text)
+                val word = if (existing != null) {
+                    // Şimdilik var olanı güncellemiyoruz; upsert istersen parametre ekleriz.
+                    skipped++
+                    existing
+                } else {
+                    val w = Word(textEn = text, partOfSpeech = pos, difficulty = diff)
+                    if (!dryRun) wordRepository.save(w) else w
+                }
+
+                // Meanings (string + object karışık)
+                val incomingMeanings: List<MeaningTrImportItem> = (item.meaningsTr ?: emptyList()).mapNotNull { any ->
+                    when (any) {
+                        is String -> MeaningTrImportItem(meaningTr = any.trim())
+                        is Map<*, *> -> try {
+                            objectMapper.convertValue(any, MeaningTrImportItem::class.java)
+                        } catch (_: Exception) { null }
+                        else -> null
+                    }
+                }
+                    .map { it.copy(meaningTr = it.meaningTr.trim()) }
+                    .filter { it.meaningTr.isNotEmpty() }
+                    .distinctBy { it.meaningTr.lowercase() }
+
+                if (!dryRun && incomingMeanings.isNotEmpty()) {
+                    // mevcut anlamları çekip, sadece yeni olanları ekleyelim
+                    val existingMeaningsLC = meaningRepository.findByWordId(word.id ?: -1)
+                        .map { it.meaningTr.lowercase() }
+                        .toSet()
+
+                    incomingMeanings
+                        .filter { it.meaningTr.lowercase() !in existingMeaningsLC }
+                        .forEach { m ->
+                            meaningRepository.save(
+                                MeaningTr(
+                                    word = word,
+                                    meaningTr = m.meaningTr,
+                                    register = m.register?.takeIf { it.isNotBlank() },
+                                    note = m.note?.takeIf { it.isNotBlank() }
+                                )
+                            )
+                        }
+                }
+
+                // Exams
+                val incomingExams = item.exams ?: emptyList()
+                if (!dryRun && incomingExams.isNotEmpty()) {
+                    // mevcut exam görünüm seti (case-insensitive kıyas)
+                    val existingExams = examAppearanceRepository.findByWordId(word.id ?: -1).map {
+                        Triple(
+                            it.examName.lowercase(),
+                            it.examYear,
+                            it.examPart?.lowercase()
+                        )
+                    }.toSet()
+
+                    incomingExams.forEach { ex ->
+                        val key = Triple(ex.examName.trim().lowercase(), ex.examYear, ex.examPart?.trim()?.lowercase())
+                        if (key !in existingExams) {
+                            examAppearanceRepository.save(
+                                ExamAppearance(
+                                    word = word,
+                                    examName = ex.examName.trim(),
+                                    examYear = ex.examYear,
+                                    examPart = ex.examPart?.trim(),
+                                    reference = ex.reference?.trim()
+                                )
+                            )
+                        }
+                    }
+                }
+
+                createdWords += word
+                if (existing == null) insertedCount++
+
+            } catch (e: Exception) {
+                if (mode.equals("strict", true)) throw e
+                errors += RowErrorDto(idx, e.message ?: "Bilinmeyen hata", item.textEn)
+            }
+        }
+
+        return BulkImportResultDto(
+            total = items.size,
+            inserted = insertedCount,
+            skipped = skipped,
+            errors = errors,
+            items = createdWords.distinctBy { (it.id ?: -1L) to it.textEn }.map(WordMapper::toDto)
         )
     }
 }

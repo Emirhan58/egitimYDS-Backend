@@ -17,4 +17,5 @@ interface WordService {
     fun update(id: Long, request: WordUpdateRequest): Word
     fun delete(id: Long)
     fun importJson(file: MultipartFile, dryRun: Boolean = false): BulkImportResultDto
+    fun importJsonFlexible(file: MultipartFile, dryRun: Boolean = false, mode: String = "lenient"): BulkImportResultDto
 }

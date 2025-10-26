@@ -36,4 +36,12 @@ interface ExamAppearanceRepository : JpaRepository<ExamAppearance, Long> {
         @Param("pattern") pattern: String?,       // ex: "%reading%"
         pageable: Pageable
     ): Page<ExamAppearance>
+
+    fun findByWordId(wordId: Long): List<ExamAppearance>
+    fun existsByWordIdAndExamNameIgnoreCaseAndExamYearAndExamPartIgnoreCase(
+        wordId: Long,
+        examName: String,
+        examYear: Int?,
+        examPart: String?
+    ): Boolean
 }

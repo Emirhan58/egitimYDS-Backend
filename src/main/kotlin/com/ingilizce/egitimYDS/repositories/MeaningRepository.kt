@@ -27,4 +27,6 @@ interface MeaningRepository : JpaRepository<MeaningTr, Long> {
         pageable: Pageable
     ): Page<MeaningTr>
 
+    fun findByWordId(wordId: Long): List<MeaningTr>
+    fun existsByWordIdAndMeaningTrIgnoreCase(wordId: Long, meaningTr: String): Boolean
 }

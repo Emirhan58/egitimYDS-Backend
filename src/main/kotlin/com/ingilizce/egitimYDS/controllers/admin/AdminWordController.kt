@@ -5,6 +5,7 @@ import com.ingilizce.egitimYDS.domain.dtos.word.WordCreateRequest
 import com.ingilizce.egitimYDS.domain.dtos.word.WordDto
 import com.ingilizce.egitimYDS.domain.dtos.word.WordUpdateRequest
 import com.ingilizce.egitimYDS.domain.entities.Word
+import com.ingilizce.egitimYDS.domain.enums.ImportMode
 import com.ingilizce.egitimYDS.mappers.WordMapper
 import com.ingilizce.egitimYDS.services.WordService
 import jakarta.validation.Valid
@@ -61,7 +62,7 @@ class AdminWordController(
     }
 
     @PostMapping(
-        value = ["/import-json"],
+        value = ["/import-json-basic"],
         consumes = [MediaType.MULTIPART_FORM_DATA_VALUE]
     )
     fun importJson(
@@ -75,5 +76,16 @@ class AdminWordController(
         else ResponseEntity
             .status(HttpStatus.CREATED)
             .body(result)
+    }
+
+    @PostMapping(value = ["/import-json-advanced"], consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
+    fun importJsonFlexible(
+        @RequestPart("file") file: MultipartFile,
+        @RequestParam(defaultValue = "false") dryRun: Boolean,
+        @RequestParam(defaultValue = "LENIENT") mode: ImportMode // "lenient" | "strict"
+    ): ResponseEntity<BulkImportResultDto> {
+        val result = wordService.importJsonFlexible(file, dryRun, mode.name.lowercase())
+        return if (dryRun) ResponseEntity.ok(result)
+        else ResponseEntity.status(HttpStatus.CREATED).body(result)
     }
 }
