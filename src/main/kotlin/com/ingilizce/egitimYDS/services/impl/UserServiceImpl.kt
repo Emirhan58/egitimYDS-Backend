@@ -5,7 +5,7 @@ import com.ingilizce.egitimYDS.domain.dtos.user.UserCreateRequest
 import com.ingilizce.egitimYDS.domain.entities.User
 import com.ingilizce.egitimYDS.domain.enums.Role
 import com.ingilizce.egitimYDS.repositories.UserRepository
-import com.ingilizce.egitimYDS.services.ClamAVScanner
+// import com.ingilizce.egitimYDS.services.ClamAVScanner
 import com.ingilizce.egitimYDS.services.FileStorageService
 import com.ingilizce.egitimYDS.services.UserService
 import jakarta.persistence.EntityNotFoundException
@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service
 class UserServiceImpl (
     private val userRepository: UserRepository,
     private val passwordEncoder: PasswordEncoder,
-    private val clamAVScanner: ClamAVScanner,
+    // private val clamAVScanner: ClamAVScanner,
     private val fileStorageService: FileStorageService
 ) : UserService {
     override fun getAllUsers(search: String, pageable: Pageable): Page<User> {
@@ -72,7 +72,7 @@ class UserServiceImpl (
         val image = updateRequest.profileImage
 
         if (image != null && !image.isEmpty) {
-            clamAVScanner.scan(image.bytes)
+            // clamAVScanner.scan(image.bytes)
             user.profileImage = fileStorageService.store(image)
         }
 
@@ -96,7 +96,7 @@ class UserServiceImpl (
         val image = request.profileImage
 
         if (image != null && !image.isEmpty) {
-            clamAVScanner.scan(image.bytes)
+            // clamAVScanner.scan(image.bytes)
             user.profileImage = fileStorageService.store(image)
         }
         return userRepository.save(user)
@@ -122,7 +122,7 @@ class UserServiceImpl (
         )
 
         if (profileImage != null && !profileImage.isEmpty) {
-            clamAVScanner.scan(profileImage.bytes)
+            // clamAVScanner.scan(profileImage.bytes)
             user.profileImage = fileStorageService.store(profileImage)
         }
 

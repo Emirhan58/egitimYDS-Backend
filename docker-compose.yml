@@ -30,11 +30,11 @@ services:
     restart: always
 
   # ClamAV
-  clamav:
-    image: clamav/clamav:latest
-    container_name: clamav-yds
-    ports:
-      - "3310:3310"
-    environment:
-      - CLAMD_STARTUP_TIMEOUT=60
-    restart: unless-stopped
+  #clamav:
+   # image: clamav/clamav:latest
+   # container_name: clamav-yds
+   # ports:
+    #  - "3310:3310"
+   # environment:
+    #  - CLAMD_STARTUP_TIMEOUT=60
+   # restart: unless-stopped

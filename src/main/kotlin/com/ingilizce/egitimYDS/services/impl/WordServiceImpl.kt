@@ -14,7 +14,7 @@ import com.ingilizce.egitimYDS.mappers.WordMapper
 import com.ingilizce.egitimYDS.repositories.ExamAppearanceRepository
 import com.ingilizce.egitimYDS.repositories.MeaningRepository
 import com.ingilizce.egitimYDS.repositories.WordRepository
-import com.ingilizce.egitimYDS.services.ClamAVScanner
+// import com.ingilizce.egitimYDS.services.ClamAVScanner
 import com.ingilizce.egitimYDS.services.WordService
 import jakarta.persistence.EntityNotFoundException
 import org.springframework.stereotype.Service
@@ -26,7 +26,7 @@ import org.springframework.web.multipart.MultipartFile
 @Service
 class WordServiceImpl(
     private val wordRepository: WordRepository,
-    private val clamAVScanner: ClamAVScanner,
+    // private val clamAVScanner: ClamAVScanner,
     private val objectMapper: ObjectMapper,
     private val meaningRepository: MeaningRepository,
     private val examAppearanceRepository: ExamAppearanceRepository
@@ -91,7 +91,7 @@ class WordServiceImpl(
     override fun importJson(file: MultipartFile, dryRun: Boolean): BulkImportResultDto {
         if (file.isEmpty) throw IllegalArgumentException("Dosya boş")
         // (opsiyonel) güvenlik taraması
-        clamAVScanner.scan(file.bytes)
+        // clamAVScanner.scan(file.bytes)
 
         // JSON dizisi bekliyoruz: [ {textEn, partOfSpeech, difficulty}, ... ]
         val list: List<WordCreateRequest> = try {
@@ -158,7 +158,7 @@ class WordServiceImpl(
     @Transactional
     override fun importJsonFlexible(file: MultipartFile, dryRun: Boolean, mode: String): BulkImportResultDto {
         if (file.isEmpty) throw IllegalArgumentException("Dosya boş")
-        clamAVScanner.scan(file.bytes)
+        // clamAVScanner.scan(file.bytes)
 
         val items: List<WordImportItem> = try {
             objectMapper.readValue(
