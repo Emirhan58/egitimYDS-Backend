@@ -1,9 +1,26 @@
 version: '3.8'
 
 services:
+  # Spring Boot Application
+  app:
+    build: .
+    container_name: egitimyds-app
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/egitimYDS
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: fMZ3M4mEdzJzCAS1
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+    depends_on:
+      - db
+      - redis
+    restart: always
+
   # PostgreSQL database
   db:
-    image: postgres:latest
+    image: postgres:18
     ports:
       - "5433:5432"
     restart: always
@@ -11,7 +28,9 @@ services:
     environment:
       POSTGRES_DB: egitimYDS
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: changemeprod!
+      POSTGRES_PASSWORD: fMZ3M4mEdzJzCAS1
+    volumes:
+      - postgres_data:/var/lib/postgresql
 
   # Adminer
   adminer:
@@ -38,3 +57,6 @@ services:
    # environment:
     #  - CLAMD_STARTUP_TIMEOUT=60
    # restart: unless-stopped
+
+volumes:
+  postgres_data:

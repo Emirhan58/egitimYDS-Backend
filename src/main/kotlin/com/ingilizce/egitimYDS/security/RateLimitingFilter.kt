@@ -49,13 +49,13 @@ class RateLimitingFilter : OncePerRequestFilter() {
     }
 
     private fun createNewBucket(key: String): Bucket {
-        val limit = if (key.matches(Regex("\\d+"))) {
-            Bandwidth.classic(100, Refill.intervally(10, Duration.ofSeconds(1)))
-        } else {
-            Bandwidth.classic(10, Refill.intervally(1, Duration.ofSeconds(6)))
-        }
-        return Bucket4j.builder()
-            .addLimit(limit)
-            .build()
-    }
+      val limit = if (key.matches(Regex("\\d+"))) {
+          Bandwidth.classic(10000, Refill.intervally(1000, Duration.ofSeconds(1)))
+      } else {
+          Bandwidth.classic(1000, Refill.intervally(100, Duration.ofSeconds(1)))
+      }
+      return Bucket4j.builder()
+          .addLimit(limit)
+          .build()
+  }
 }
