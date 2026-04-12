@@ -11,6 +11,7 @@ import com.ingilizce.egitimYDS.domain.dtos.dashboard.StreakDto
 import com.ingilizce.egitimYDS.domain.entities.UserWordStat
 import com.ingilizce.egitimYDS.mappers.WordMapper
 import com.ingilizce.egitimYDS.repositories.PracticeLogRepository
+import com.ingilizce.egitimYDS.repositories.UserRepository
 import com.ingilizce.egitimYDS.repositories.UserWordStatRepository
 import com.ingilizce.egitimYDS.services.AdvancedAnalyticsService
 import jakarta.persistence.EntityNotFoundException
@@ -25,7 +26,7 @@ import java.time.LocalDateTime
 class AdvancedAnalyticsServiceImpl(
     private val logRepo: PracticeLogRepository,
     private val statRepo: UserWordStatRepository,
-    private val userRepo: UserWordStatRepository,
+    private val userRepo: UserRepository,
     @param:Value("\${app.analytics.leechMinWrong:5}") private val defaultLeechMinWrong: Int,
     @param:Value("\${app.analytics.masterEf:2.6}")  private val defaultMasterEf: Double,
     @param:Value("\${app.analytics.masterReps:5}")  private val defaultMasterReps: Int,

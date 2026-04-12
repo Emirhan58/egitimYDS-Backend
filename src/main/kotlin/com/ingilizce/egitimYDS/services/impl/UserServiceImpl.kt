@@ -8,6 +8,7 @@ import com.ingilizce.egitimYDS.repositories.UserRepository
 // import com.ingilizce.egitimYDS.services.ClamAVScanner
 import com.ingilizce.egitimYDS.services.FileStorageService
 import com.ingilizce.egitimYDS.services.UserService
+import com.ingilizce.egitimYDS.services.UserWordStatsInitService
 import jakarta.persistence.EntityNotFoundException
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
@@ -19,7 +20,8 @@ class UserServiceImpl (
     private val userRepository: UserRepository,
     private val passwordEncoder: PasswordEncoder,
     // private val clamAVScanner: ClamAVScanner,
-    private val fileStorageService: FileStorageService
+    private val fileStorageService: FileStorageService,
+    private val userWordStatsInitService: UserWordStatsInitService
 ) : UserService {
     override fun getAllUsers(search: String, pageable: Pageable): Page<User> {
         return if (search.isBlank()) {
@@ -59,7 +61,9 @@ class UserServiceImpl (
             role = Role.USER
         )
 
-        return userRepository.save(user)
+        val savedUser = userRepository.save(user)
+        userWordStatsInitService.initStatsForNewUser(savedUser.id!!)
+        return savedUser
     }
 
     override fun updateUser(email: String, updateRequest: UpdateUserRequest): User {
@@ -126,7 +130,9 @@ class UserServiceImpl (
             user.profileImage = fileStorageService.store(profileImage)
         }
 
-        return userRepository.save(user)
+        val savedUser = userRepository.save(user)
+        userWordStatsInitService.initStatsForNewUser(savedUser.id!!)
+        return savedUser
     }
 
     override fun deleteUserById(id: Long) {

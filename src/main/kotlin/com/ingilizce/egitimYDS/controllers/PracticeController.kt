@@ -5,7 +5,6 @@ import com.ingilizce.egitimYDS.domain.dtos.practice.PracticeAnswerResponse
 import com.ingilizce.egitimYDS.domain.dtos.practice.PracticeLogDto
 import com.ingilizce.egitimYDS.domain.dtos.word.WordDto
 import com.ingilizce.egitimYDS.domain.entities.PracticeLog
-import com.ingilizce.egitimYDS.domain.entities.UserWordStat
 import com.ingilizce.egitimYDS.mappers.PracticeMapper
 import com.ingilizce.egitimYDS.mappers.WordMapper
 import com.ingilizce.egitimYDS.services.PracticeService
@@ -22,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestAttribute
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 
@@ -45,12 +45,11 @@ class PracticeController(
     @GetMapping("/due")
     fun dueWords(
         @RequestAttribute("userId") userId: Long = 0,
-        @PageableDefault(size = 10, sort=["nextReviewAt"], direction= Sort.Direction.ASC)
-        @ParameterObject pageable: Pageable
-    ): ResponseEntity<Page<WordDto>> {
-        val page: Page<UserWordStat> = service.dueWords(userId, pageable)
-        val pageDto: Page<WordDto> = page.map { WordMapper.toDto(it.word) }
-        return ResponseEntity.ok(pageDto)
+        @RequestParam(defaultValue = "10") size: Int
+    ): ResponseEntity<List<WordDto>> {
+        val stats = service.dueWords(userId, size.coerceIn(1, 100))
+        val words = stats.map { WordMapper.toDto(it.word) }
+        return ResponseEntity.ok(words)
     }
 
     @GetMapping("/logs")

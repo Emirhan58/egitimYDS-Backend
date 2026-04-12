@@ -70,9 +70,9 @@ class PracticeServiceImpl(
     }
 
     @Transactional(readOnly = true)
-    override fun dueWords(userId: Long, pageable: Pageable): Page<UserWordStat> {
+    override fun dueWords(userId: Long, size: Int): List<UserWordStat> {
         val now = LocalDateTime.now()
-        return statRepo.findAllByUserIdAndNextReviewAtBefore(userId, now, pageable)
+        return statRepo.findRandomDueWords(userId, now, size)
     }
 
     @Transactional(readOnly = true)

@@ -12,6 +12,12 @@ import java.time.LocalDateTime
 interface UserWordStatRepository : JpaRepository<UserWordStat, Long> {
     fun findByUserIdAndWordId(userId: Long, wordId: Long): UserWordStat?
     fun findAllByUserIdAndNextReviewAtBefore(userId: Long, time: LocalDateTime, pageable: Pageable): Page<UserWordStat>
+
+    @Query(
+        value = "SELECT * FROM user_word_stats s WHERE s.user_id = :userId AND s.next_review_at <= CAST(:time AS TIMESTAMP) ORDER BY RANDOM() LIMIT :lim",
+        nativeQuery = true
+    )
+    fun findRandomDueWords(@Param("userId") userId: Long, @Param("time") time: LocalDateTime, @Param("lim") limit: Int): List<UserWordStat>
     fun findAllByUserId(userId: Long): List<UserWordStat>
     // Mastered: EF ve repetition eşiklerini geçenler
     @EntityGraph(attributePaths = ["word"])

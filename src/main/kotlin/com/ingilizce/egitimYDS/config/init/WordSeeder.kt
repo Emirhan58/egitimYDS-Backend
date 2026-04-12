@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
 import com.ingilizce.egitimYDS.domain.entities.Word
 import com.ingilizce.egitimYDS.repositories.WordRepository
+import com.ingilizce.egitimYDS.services.UserWordStatsInitService
 import org.springframework.boot.CommandLineRunner
 import org.springframework.core.annotation.Order
 import org.springframework.core.io.ClassPathResource
@@ -19,7 +20,8 @@ data class WordImportDto(
 @Order(2) // UserSeeder'dan sonra çalışsın
 class WordSeeder(
     private val wordRepository: WordRepository,
-    private val objectMapper: ObjectMapper
+    private val objectMapper: ObjectMapper,
+    private val userWordStatsInitService: UserWordStatsInitService
 ) : CommandLineRunner {
 
     override fun run(vararg args: String?) {
@@ -32,6 +34,7 @@ class WordSeeder(
 
                 var inserted = 0
                 var skipped = 0
+                val newWordIds = mutableListOf<Long>()
 
                 words.forEach { dto ->
                     try {
@@ -41,18 +44,23 @@ class WordSeeder(
                                 difficulty = dto.difficulty.coerceIn(1, 10),
                                 partOfSpeech = dto.partOfSpeech
                             )
-                            wordRepository.save(word)
+                            val saved = wordRepository.save(word)
+                            newWordIds.add(saved.id!!)
                             inserted++
                         } else {
                             skipped++
                         }
                     } catch (e: Exception) {
-                        println("⚠️ Error importing word '${dto.textEn}': ${e.message}")
+                        println("Warning: Error importing word '${dto.textEn}': ${e.message}")
                         skipped++
                     }
                 }
 
-                println("✅ Word seeding completed!")
+                if (newWordIds.isNotEmpty()) {
+                    userWordStatsInitService.initStatsForNewWords(newWordIds)
+                }
+
+                println("Word seeding completed!")
                 println("   📥 Inserted: $inserted words")
                 println("   ⏭️  Skipped: $skipped words")
 

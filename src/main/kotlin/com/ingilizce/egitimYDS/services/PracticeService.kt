@@ -9,6 +9,6 @@ import org.springframework.data.domain.Pageable
 
 interface PracticeService {
     fun answer(userId: Long, req: PracticeAnswerRequest): PracticeAnswerResponse
-    fun dueWords(userId: Long, pageable: Pageable): Page<UserWordStat>
+    fun dueWords(userId: Long, size: Int): List<UserWordStat>
     fun logs(userId: Long, pageable: Pageable): Page<PracticeLog>
 }

@@ -15,6 +15,7 @@ import com.ingilizce.egitimYDS.repositories.ExamAppearanceRepository
 import com.ingilizce.egitimYDS.repositories.MeaningRepository
 import com.ingilizce.egitimYDS.repositories.WordRepository
 // import com.ingilizce.egitimYDS.services.ClamAVScanner
+import com.ingilizce.egitimYDS.services.UserWordStatsInitService
 import com.ingilizce.egitimYDS.services.WordService
 import jakarta.persistence.EntityNotFoundException
 import org.springframework.stereotype.Service
@@ -29,7 +30,8 @@ class WordServiceImpl(
     // private val clamAVScanner: ClamAVScanner,
     private val objectMapper: ObjectMapper,
     private val meaningRepository: MeaningRepository,
-    private val examAppearanceRepository: ExamAppearanceRepository
+    private val examAppearanceRepository: ExamAppearanceRepository,
+    private val userWordStatsInitService: UserWordStatsInitService
 ) : WordService {
 
     @Transactional
@@ -42,7 +44,9 @@ class WordServiceImpl(
             partOfSpeech = request.partOfSpeech?.name,
             difficulty = request.difficulty
         )
-        return wordRepository.save(entity)
+        val saved = wordRepository.save(entity)
+        userWordStatsInitService.initStatsForNewWords(listOf(saved.id!!))
+        return saved
     }
 
     @Transactional(readOnly = true)
@@ -144,7 +148,14 @@ class WordServiceImpl(
             )
         }
 
-        val saved = if (dryRun) emptyList() else wordRepository.saveAll(toInsert)
+        val saved = if (dryRun) emptyList() else {
+            val inserted = wordRepository.saveAll(toInsert)
+            val newWordIds = inserted.mapNotNull { it.id }
+            if (newWordIds.isNotEmpty()) {
+                userWordStatsInitService.initStatsForNewWords(newWordIds)
+            }
+            inserted
+        }
         return BulkImportResultDto(
             total = list.size,
             inserted = saved.size,
@@ -185,12 +196,15 @@ class WordServiceImpl(
                 // Var mı?
                 val existing = wordRepository.findByTextEnIgnoreCase(text)
                 val word = if (existing != null) {
-                    // Şimdilik var olanı güncellemiyoruz; upsert istersen parametre ekleriz.
                     skipped++
                     existing
                 } else {
                     val w = Word(textEn = text, partOfSpeech = pos, difficulty = diff)
-                    if (!dryRun) wordRepository.save(w) else w
+                    if (!dryRun) {
+                        val saved = wordRepository.save(w)
+                        userWordStatsInitService.initStatsForNewWords(listOf(saved.id!!))
+                        saved
+                    } else w
                 }
 
                 // Meanings (string + object karışık)

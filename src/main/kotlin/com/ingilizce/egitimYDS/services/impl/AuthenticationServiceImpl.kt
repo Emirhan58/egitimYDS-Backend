@@ -7,6 +7,7 @@ import com.ingilizce.egitimYDS.domain.enums.TokenType
 import com.ingilizce.egitimYDS.repositories.UserRepository
 import com.ingilizce.egitimYDS.security.BlogUserDetails
 import com.ingilizce.egitimYDS.services.AuthenticationService
+import com.ingilizce.egitimYDS.services.UserWordStatsInitService
 import io.jsonwebtoken.Jwts
 import io.jsonwebtoken.security.Keys
 import jakarta.persistence.EntityNotFoundException
@@ -25,7 +26,8 @@ class AuthenticationServiceImpl(
     private val authenticationManager: AuthenticationManager,
     private val userDetailsService: UserDetailsService,
     private val userRepository: UserRepository,
-    private val passwordEncoder: PasswordEncoder
+    private val passwordEncoder: PasswordEncoder,
+    private val userWordStatsInitService: UserWordStatsInitService
 ) : AuthenticationService {
 
     @Value("\${jwt.secret}")
@@ -103,7 +105,9 @@ class AuthenticationServiceImpl(
             isActive = true
         )
 
-        return BlogUserDetails(userRepository.save(user))
+        val savedUser = userRepository.save(user)
+        userWordStatsInitService.initStatsForNewUser(savedUser.id!!)
+        return BlogUserDetails(savedUser)
     }
 
     override fun resetPassword(token: String, newPassword: String) {
