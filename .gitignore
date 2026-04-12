@@ -39,5 +39,8 @@ out/
 ### Kotlin ###
 .kotlin
 
+### Local config ###
+gradle.properties
+
 ### Docs ###
 API_DOCUMENTATION.md
