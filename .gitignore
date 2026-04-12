@@ -38,3 +38,6 @@ out/
 
 ### Kotlin ###
 .kotlin
+
+### Docs ###
+API_DOCUMENTATION.md

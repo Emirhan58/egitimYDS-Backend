@@ -15,6 +15,7 @@ class CorsConfig {
 
         // Frontend URL'lerini izin ver
         configuration.allowedOrigins = listOf(
+<<<<<<< HEAD
       "http://localhost:3000",
       "http://localhost:3001",
       "http://127.0.0.1:3000",
@@ -23,6 +24,14 @@ class CorsConfig {
       "https://practisefuture.com",
       "https://www.practisefuture.com"
   )
+=======
+            "http://localhost:3000",
+            "http://localhost:3001",
+            "http://127.0.0.1:3000",
+            "http://127.0.0.1:3001",
+            "https://yds-kelime-tekrar.vercel.app"
+        )
+>>>>>>> 3854f66e51191ce9b537a7e0910fb84711738a11
 
         // Tüm HTTP metodlarına izin ver
         configuration.allowedMethods = listOf(
